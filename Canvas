@@ -1,0 +1,399 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  Terminal, 
+  CheckCircle, 
+  AlertCircle, 
+  BarChart2, 
+  BookOpen, 
+  Code2, 
+  ChevronRight, 
+  Trophy,
+  RefreshCcw,
+  Layout,
+  HelpCircle,
+  Lightbulb
+} from 'lucide-react';
+
+// --- Problem Database ---
+const PROBLEM_SETS = [
+  {
+    id: 'loop-basic-1',
+    category: 'Loops',
+    title: 'The Structure of a Loop',
+    description: 'Arrange the code blocks to create a standard "for" loop that prints "Hello" 5 times.',
+    type: 'parsons',
+    difficulty: 1,
+    blocks: [
+      { id: 'b1', text: 'for (int i = 0; i < 5; i++) {' },
+      { id: 'b2', text: '  System.out.println("Hello");' },
+      { id: 'b3', text: '}' }
+    ],
+    correctOrder: ['b1', 'b2', 'b3'],
+    hints: [
+      "Loops start with the 'for' keyword.",
+      "The curly brace '{' must open before you write the code inside.",
+      "The '}' closes the entire block."
+    ]
+  },
+  {
+    id: 'loop-faded-1',
+    category: 'Loops',
+    title: 'Defining the Bound',
+    description: 'Fill in the missing part of the loop header so that it runs exactly 10 times (from 0 to 9).',
+    type: 'faded',
+    difficulty: 2,
+    codeTemplate: 'for (int i = 0; i < [INPUT]; i++) {\n    // code here\n}',
+    correctAnswer: '10',
+    hints: [
+      "If we start at 0, we need the limit to be the total count.",
+      "Check the condition: i < [?]. If [?] is 10, the loop stops when i becomes 10."
+    ]
+  },
+  {
+    id: 'loop-logic-1',
+    category: 'Loops',
+    title: 'The Accumulator Pattern',
+    description: 'Write code to: 1. Create an int sum. 2. Loop from 0 to 4. 3. Add i to sum each time.',
+    type: 'write',
+    difficulty: 3,
+    prompt: 'Write the full code block.',
+    checkLogic: (val) => {
+      const clean = val.replace(/\s/g, '');
+      return (clean.includes('intsum=0') || clean.includes('intsum;sum=0')) && 
+             (clean.includes('i<5') || clean.includes('i<=4')) && 
+             (clean.includes('sum+=i') || clean.includes('sum=sum+i'));
+    },
+    hints: [
+      "Start by declaring 'int sum = 0;' outside the loop.",
+      "Inside the loop, use 'sum += i;' to accumulate the value.",
+      "Your loop header should look like: for(int i = 0; i < 5; i++)"
+    ]
+  }
+];
+
+const App = () => {
+  const [currentLevel, setCurrentLevel] = useState(0);
+  const [userScore, setUserScore] = useState(0);
+  const [history, setHistory] = useState([]);
+  const [view, setView] = useState('lesson'); 
+  const [userInput, setUserInput] = useState('');
+  const [parsonsOrder, setParsonsOrder] = useState([]);
+  const [feedback, setFeedback] = useState(null);
+  const [hintIndex, setHintIndex] = useState(-1);
+  const [showSolution, setShowSolution] = useState(false);
+
+  const currentProblem = PROBLEM_SETS[currentLevel];
+
+  useEffect(() => {
+    if (currentProblem?.type === 'parsons') {
+      setParsonsOrder([...currentProblem.blocks].sort(() => Math.random() - 0.5));
+    }
+    setUserInput('');
+    setFeedback(null);
+    setHintIndex(-1);
+    setShowSolution(false);
+  }, [currentLevel]);
+
+  const handleCheck = () => {
+    let isCorrect = false;
+
+    if (currentProblem.type === 'parsons') {
+      isCorrect = JSON.stringify(parsonsOrder.map(b => b.id)) === JSON.stringify(currentProblem.correctOrder);
+    } else if (currentProblem.type === 'faded') {
+      isCorrect = userInput.trim() === currentProblem.correctAnswer;
+    } else if (currentProblem.type === 'write') {
+      isCorrect = currentProblem.checkLogic(userInput);
+    }
+
+    if (isCorrect) {
+      const penalty = (hintIndex + 1) * 2;
+      const points = Math.max(5, (currentProblem.difficulty * 10) - penalty);
+      setFeedback({ type: 'success', message: `Correct! +${points} points.` });
+      setUserScore(prev => prev + points);
+      setHistory(prev => [...prev, { id: currentProblem.id, status: 'pass', points }]);
+    } else {
+      setFeedback({ type: 'error', message: 'Not quite. Use a hint if you are stuck!' });
+    }
+  };
+
+  const nextLevel = () => {
+    if (currentLevel < PROBLEM_SETS.length - 1) {
+      setCurrentLevel(prev => prev + 1);
+    } else {
+      setView('stats');
+    }
+  };
+
+  const showNextHint = () => {
+    if (hintIndex < currentProblem.hints.length - 1) {
+      setHintIndex(prev => prev + 1);
+    } else {
+      setShowSolution(true);
+    }
+  };
+
+  const moveParsonsBlock = (index, direction) => {
+    const newOrder = [...parsonsOrder];
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= newOrder.length) return;
+    [newOrder[index], newOrder[targetIndex]] = [newOrder[targetIndex], newOrder[index]];
+    setParsonsOrder(newOrder);
+  };
+
+  const getRank = () => {
+    if (userScore < 10) return "Code Novice";
+    if (userScore < 25) return "Syntax Apprentice";
+    return "Logic Architect";
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-900 text-slate-100 font-sans p-4 md:p-8">
+      {/* Header */}
+      <header className="max-w-4xl mx-auto flex items-center justify-between mb-8 border-b border-slate-700 pb-4">
+        <div className="flex items-center gap-2">
+          <Terminal className="text-emerald-400" size={32} />
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight leading-none">CodeFlow <span className="text-emerald-400">CSA</span></h1>
+            <p className="text-[10px] text-slate-500 uppercase tracking-widest mt-1">Tiered Scaffolding Trainer</p>
+          </div>
+        </div>
+        <nav className="flex gap-2 md:gap-4">
+          <button onClick={() => setView('lesson')} className={`p-2 rounded-md ${view === 'lesson' ? 'bg-emerald-500/20 text-emerald-400' : 'hover:bg-slate-800'}`}><Code2 size={20} /></button>
+          <button onClick={() => setView('stats')} className={`p-2 rounded-md ${view === 'stats' ? 'bg-emerald-500/20 text-emerald-400' : 'hover:bg-slate-800'}`}><BarChart2 size={20} /></button>
+          <button onClick={() => setView('ref')} className={`p-2 rounded-md ${view === 'ref' ? 'bg-emerald-500/20 text-emerald-400' : 'hover:bg-slate-800'}`}><BookOpen size={20} /></button>
+        </nav>
+      </header>
+
+      <main className="max-w-4xl mx-auto">
+        {view === 'lesson' && currentProblem && (
+          <div className="grid grid-cols-1 gap-6">
+            <div className="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden shadow-2xl">
+              {/* Progress Bar */}
+              <div className="h-1 bg-slate-700 w-full">
+                <div 
+                  className="h-full bg-emerald-500 transition-all duration-500" 
+                  style={{ width: `${((currentLevel) / PROBLEM_SETS.length) * 100}%` }}
+                />
+              </div>
+
+              <div className="p-6">
+                <div className="flex justify-between items-start mb-4">
+                  <div>
+                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-500 bg-emerald-500/10 px-2 py-1 rounded">
+                      {currentProblem.category} • Diff: {currentProblem.difficulty}
+                    </span>
+                    <h2 className="text-xl font-bold mt-2">{currentProblem.title}</h2>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-xs text-slate-500 uppercase">Score</div>
+                    <div className="text-2xl font-mono font-bold text-emerald-400">{userScore}</div>
+                  </div>
+                </div>
+                
+                <p className="text-slate-300 mb-6">{currentProblem.description}</p>
+
+                {/* Interaction Area */}
+                <div className="bg-slate-950 rounded-lg p-4 font-mono text-sm border border-slate-800 mb-4 min-h-[120px] flex flex-col justify-center">
+                  {currentProblem.type === 'parsons' && (
+                    <div className="space-y-2">
+                      {parsonsOrder.map((block, idx) => (
+                        <div key={block.id} className="flex items-center gap-3 bg-slate-800 p-2 rounded border border-slate-700">
+                          <div className="flex flex-col">
+                            <button onClick={() => moveParsonsBlock(idx, -1)} className="text-slate-500 hover:text-emerald-400 px-1">▲</button>
+                            <button onClick={() => moveParsonsBlock(idx, 1)} className="text-slate-500 hover:text-emerald-400 px-1">▼</button>
+                          </div>
+                          <code className="text-emerald-300">{block.text}</code>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {currentProblem.type === 'faded' && (
+                    <div className="whitespace-pre">
+                      {currentProblem.codeTemplate.split('[INPUT]').map((part, i, arr) => (
+                        <React.Fragment key={i}>
+                          {part}
+                          {i < arr.length - 1 && (
+                            <input 
+                              value={userInput}
+                              onChange={(e) => setUserInput(e.target.value)}
+                              className="bg-slate-800 border-b-2 border-emerald-500 outline-none px-2 py-0.5 text-emerald-400 w-24 text-center mx-1 rounded-t"
+                              placeholder="???"
+                            />
+                          )}
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  )}
+
+                  {currentProblem.type === 'write' && (
+                    <textarea 
+                      value={userInput}
+                      onChange={(e) => setUserInput(e.target.value)}
+                      className="w-full bg-transparent outline-none min-h-[120px] text-emerald-400 resize-none"
+                      placeholder="// Implement the solution..."
+                    />
+                  )}
+                </div>
+
+                {/* Help Section */}
+                <div className="mb-6 space-y-2">
+                  {hintIndex >= 0 && (
+                    <div className="flex gap-2 items-start bg-amber-500/10 border border-amber-500/20 p-3 rounded-lg animate-in slide-in-from-top-2">
+                      <Lightbulb className="text-amber-400 shrink-0" size={18} />
+                      <p className="text-sm text-amber-200/80 italic">{currentProblem.hints[hintIndex]}</p>
+                    </div>
+                  )}
+                  {showSolution && (
+                    <div className="bg-blue-500/10 border border-blue-500/20 p-3 rounded-lg">
+                      <p className="text-xs text-blue-400 font-bold mb-1 uppercase">Recommended Solution:</p>
+                      <code className="text-sm text-blue-200 block whitespace-pre">
+                        {currentProblem.type === 'faded' ? currentProblem.correctAnswer : 
+                         currentProblem.type === 'parsons' ? currentProblem.blocks.map(b => b.text).join('\n') :
+                         "Refer to Logic reference for pattern."}
+                      </code>
+                    </div>
+                  )}
+                </div>
+
+                {/* Actions */}
+                <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <button 
+                      onClick={showNextHint}
+                      disabled={showSolution}
+                      className="flex items-center gap-2 text-slate-400 hover:text-amber-400 transition text-sm bg-slate-700/50 px-3 py-1.5 rounded-full border border-slate-600"
+                    >
+                      <HelpCircle size={16} /> 
+                      {showSolution ? "Solution Shown" : hintIndex === -1 ? "Get a Hint" : "Need more help?"}
+                    </button>
+                    {feedback && (
+                      <div className={`flex items-center gap-2 text-sm ${feedback.type === 'success' ? 'text-emerald-400' : 'text-rose-400'}`}>
+                        {feedback.type === 'success' ? <CheckCircle size={18} /> : <AlertCircle size={18} />}
+                        <span>{feedback.message}</span>
+                      </div>
+                    )}
+                  </div>
+                  
+                  <div className="flex gap-3 w-full md:w-auto">
+                    {!feedback || feedback.type === 'error' ? (
+                      <button 
+                        onClick={handleCheck}
+                        className="flex-1 md:flex-none bg-emerald-600 hover:bg-emerald-500 text-white px-8 py-2 rounded-lg font-bold transition shadow-lg shadow-emerald-900/40"
+                      >
+                        Check
+                      </button>
+                    ) : (
+                      <button 
+                        onClick={nextLevel}
+                        className="flex-1 md:flex-none bg-blue-600 hover:bg-blue-500 text-white px-8 py-2 rounded-lg font-bold transition flex items-center justify-center gap-2"
+                      >
+                        Next Step <ChevronRight size={18} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {view === 'stats' && (
+          <div className="bg-slate-800 rounded-xl p-8 border border-slate-700 shadow-2xl">
+            <div className="flex items-center justify-between mb-8">
+              <h2 className="text-2xl font-bold flex items-center gap-2">
+                <Trophy className="text-amber-400" /> Student Progress
+              </h2>
+              <div className="bg-emerald-500/10 border border-emerald-500/20 px-4 py-1 rounded-full text-emerald-400 font-bold text-sm">
+                {getRank()}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+              <div className="bg-slate-900 p-6 rounded-xl border border-slate-700 text-center">
+                <div className="text-slate-500 text-xs uppercase tracking-widest mb-1">Syntax Mastery</div>
+                <div className="text-4xl font-bold text-emerald-400">{userScore}</div>
+              </div>
+              <div className="bg-slate-900 p-6 rounded-xl border border-slate-700 text-center">
+                <div className="text-slate-500 text-xs uppercase tracking-widest mb-1">Problems Solved</div>
+                <div className="text-4xl font-bold text-blue-400">{history.length}</div>
+              </div>
+              <div className="bg-slate-900 p-6 rounded-xl border border-slate-700 text-center">
+                <div className="text-slate-500 text-xs uppercase tracking-widest mb-1">Hints Used</div>
+                <div className="text-4xl font-bold text-amber-400">
+                  {history.reduce((acc, h) => acc + (h.points < 10 ? 1 : 0), 0)}
+                </div>
+              </div>
+            </div>
+            
+            <h3 className="font-bold mb-4 text-slate-400 flex items-center gap-2">
+              <RefreshCcw size={16}/> Learning Log
+            </h3>
+            <div className="space-y-2">
+              {history.length === 0 ? (
+                <div className="text-slate-600 italic py-12 text-center bg-slate-900/50 rounded-lg border border-dashed border-slate-700">
+                  Ready to begin the journey? Go to the Train tab.
+                </div>
+              ) : (
+                history.map((item, i) => (
+                  <div key={i} className="flex justify-between items-center bg-slate-900/50 p-4 rounded-lg border border-slate-700/50">
+                    <div>
+                      <span className="text-slate-300 font-mono block text-xs">{item.id}</span>
+                      <span className="text-slate-500 text-[10px] uppercase">Mastered</span>
+                    </div>
+                    <div className="text-right">
+                       <span className="text-emerald-500 font-bold">+{item.points} pts</span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {view === 'ref' && (
+          <div className="bg-slate-800 rounded-xl p-8 border border-slate-700 shadow-2xl">
+            <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
+              <BookOpen className="text-emerald-400" /> Pattern Reference
+            </h2>
+            <div className="grid md:grid-cols-2 gap-6">
+              <div className="space-y-6">
+                <section>
+                  <h3 className="text-emerald-400 text-sm font-bold uppercase tracking-wider mb-2">The Basic Loop</h3>
+                  <div className="bg-slate-950 p-4 rounded font-mono text-xs border border-slate-800">
+                    <span className="text-purple-400">for</span> (int i = 0; i &lt; 10; i++) &#123;<br/>
+                    &nbsp;&nbsp;<span className="text-slate-500">// Runs 10 times (0-9)</span><br/>
+                    &#125;
+                  </div>
+                </section>
+                <section>
+                  <h3 className="text-emerald-400 text-sm font-bold uppercase tracking-wider mb-2">The Accumulator</h3>
+                  <div className="bg-slate-950 p-4 rounded font-mono text-xs border border-slate-800">
+                    int total = 0;<br/>
+                    <span className="text-purple-400">for</span>(...) &#123;<br/>
+                    &nbsp;&nbsp;total += value;<br/>
+                    &#125;
+                  </div>
+                </section>
+              </div>
+              <div className="bg-blue-500/5 border border-blue-500/20 rounded-xl p-6">
+                <h3 className="text-blue-400 font-bold mb-2">Why are we doing this?</h3>
+                <p className="text-sm text-slate-400 leading-relaxed">
+                  In AP CSA, you aren't graded on your ability to memorize semicolons. You are graded on your ability to 
+                  <strong> translate a word problem into a sequence of steps.</strong>
+                </p>
+                <ul className="mt-4 space-y-2 text-xs text-slate-500">
+                  <li className="flex gap-2"><span>•</span> <span>Parsons problems help you see the "shape" of code.</span></li>
+                  <li className="flex gap-2"><span>•</span> <span>Faded examples help you focus on "logic inputs."</span></li>
+                  <li className="flex gap-2"><span>•</span> <span>Writing from scratch builds the "blank page" courage.</span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+};
+
+export default App;
